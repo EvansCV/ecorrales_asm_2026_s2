@@ -49,7 +49,7 @@ const float STOP_RPM = 5.0f;
 // Al cambiar a true, el ensayo comienza solo 5 s despues del arranque.
 const bool AUTO_START_ENABLED = true;
 const uint32_t AUTO_START_DELAY_MS = 5000;
-const uint8_t AUTO_TEST_PWM = 160;
+const uint8_t AUTO_TEST_PWM = 255;
 const float AUTO_TARGET_RPM = 20.0f;
 const int AUTO_RELEASE_ANGLE = 90;
 const int AUTO_BRAKE_ANGLE = 120;
@@ -229,6 +229,7 @@ void startTest(int pwm, float rpmGoal, int brakeAngle, unsigned long maxMs) {
   runState = SPINUP;
 
   Serial.println("# TEST_START");
+  Serial.printf("# MOTOR_START,pwm=%u,target_rpm=%.2f\n", testPWM, targetRPM);
   Serial.println("DATA,t_test_ms,t_brake_ms,phase,pulses_total,period_us,rpm,omega_rad_s,motor_pwm,servo_deg");
 }
 
