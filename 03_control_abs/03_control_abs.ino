@@ -57,7 +57,7 @@ const float DEFAULT_SLIP_REAPPLY = 0.10f;
 // Al cambiar a true, ABS comienza solo 5 s despues del arranque.
 const bool AUTO_START_ENABLED = true;
 const uint32_t AUTO_START_DELAY_MS = 5000;
-const uint8_t AUTO_TEST_PWM = 160;
+const uint8_t AUTO_TEST_PWM = 255;
 const float AUTO_TARGET_RPM = 20.0f;
 const int AUTO_BRAKE_ANGLE = 120;
 const int AUTO_RELEASE_ANGLE = 90;
@@ -288,6 +288,7 @@ void startAbsTest(int pwm, float rpmGoal, int applyAngle,
   runState = SPINUP;
 
   Serial.println("# ABS_START");
+  Serial.printf("# MOTOR_START,pwm=%u,target_rpm=%.2f\n", testPWM, targetRPM);
   Serial.println("DATA,t_ms,phase,pulses_total,rpm_reference,rpm,slip_pct,servo_deg,motor_pwm");
 }
 
