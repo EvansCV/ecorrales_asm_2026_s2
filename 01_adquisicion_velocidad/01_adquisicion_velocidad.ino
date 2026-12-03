@@ -54,6 +54,12 @@ struct Snapshot {
   uint32_t count;
 };
 
+// Prototipos explícitos: Arduino IDE no siempre los genera para tipos propios.
+Snapshot readSnapshot();
+float getRPM(const Snapshot &s, uint32_t nowUs);
+float getOmega(const Snapshot &s, uint32_t nowUs);
+
+
 void setupMotorPWM() {
   // MX1508: IN1/IN2 controlan MOTOR-A. Ambos LOW = rueda libre.
   pinMode(PIN_MOTOR_IN1, OUTPUT);
