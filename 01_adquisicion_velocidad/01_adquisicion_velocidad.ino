@@ -47,19 +47,6 @@ volatile uint32_t pulseCount = 0;
 uint32_t lastReportMs = 0;
 uint32_t previousPulseCount = 0;
 
-// Declarar el tipo antes de las funciones para el preprocesador de Arduino.
-struct Snapshot {
-  uint32_t lastUs;
-  uint32_t periodUs;
-  uint32_t count;
-};
-
-// Prototipos explícitos: Arduino IDE no siempre los genera para tipos propios.
-Snapshot readSnapshot();
-float getRPM(const Snapshot &s, uint32_t nowUs);
-float getOmega(const Snapshot &s, uint32_t nowUs);
-
-
 void setupMotorPWM() {
   // MX1508: IN1/IN2 controlan MOTOR-A. Ambos LOW = rueda libre.
   pinMode(PIN_MOTOR_IN1, OUTPUT);
@@ -118,29 +105,6 @@ void IRAM_ATTR onMark() {
   portEXIT_CRITICAL_ISR(&pulseMux);
 }
 
-
-Snapshot readSnapshot() {
-  Snapshot s;
-  portENTER_CRITICAL(&pulseMux);
-  s.lastUs = lastPulseUs;
-  s.periodUs = pulsePeriodUs;
-  s.count = pulseCount;
-  portEXIT_CRITICAL(&pulseMux);
-  return s;
-}
-
-float getRPM(const Snapshot &s, uint32_t nowUs) {
-  if (s.lastUs == 0 || s.periodUs == 0) return 0.0f;
-  if ((uint32_t)(nowUs - s.lastUs) > STOP_TIMEOUT_US) return 0.0f;
-  return 60000000.0f / (MARKS_PER_REV * (float)s.periodUs);
-}
-
-float getOmega(const Snapshot &s, uint32_t nowUs) {
-  if (s.lastUs == 0 || s.periodUs == 0) return 0.0f;
-  if ((uint32_t)(nowUs - s.lastUs) > STOP_TIMEOUT_US) return 0.0f;
-  return (2.0f * PI * 1000000.0f) /
-         (MARKS_PER_REV * (float)s.periodUs);
-}
 
 void printHelp() {
   Serial.println("# HELP");
@@ -207,18 +171,38 @@ void loop() {
     lastReportMs = nowMs;
 
     const uint32_t nowUs = micros();
-    const Snapshot s = readSnapshot();
-    const uint32_t windowPulses = s.count - previousPulseCount;
-    previousPulseCount = s.count;
 
-    const float rpm = getRPM(s, nowUs);
-    const float omega = getOmega(s, nowUs);
+    // Copia atomica de los datos compartidos con la interrupcion.
+    uint32_t lastUs;
+    uint32_t periodUs;
+    uint32_t count;
+
+    portENTER_CRITICAL(&pulseMux);
+    lastUs = lastPulseUs;
+    periodUs = pulsePeriodUs;
+    count = pulseCount;
+    portEXIT_CRITICAL(&pulseMux);
+
+    const uint32_t windowPulses = count - previousPulseCount;
+    previousPulseCount = count;
+
+    float rpm = 0.0f;
+    float omega = 0.0f;
+
+    if (lastUs != 0 && periodUs != 0 &&
+        (uint32_t)(nowUs - lastUs) <= STOP_TIMEOUT_US) {
+      rpm = 60000000.0f /
+            (MARKS_PER_REV * (float)periodUs);
+
+      omega = (2.0f * PI * 1000000.0f) /
+              (MARKS_PER_REV * (float)periodUs);
+    }
 
     Serial.printf("%lu,%lu,%lu,%lu,%.2f,%.4f,%u,%d\n",
                   (unsigned long)nowMs,
-                  (unsigned long)s.count,
+                  (unsigned long)count,
                   (unsigned long)windowPulses,
-                  (unsigned long)s.periodUs,
+                  (unsigned long)periodUs,
                   rpm, omega, motorPWM, servoAngle);
   }
 }
