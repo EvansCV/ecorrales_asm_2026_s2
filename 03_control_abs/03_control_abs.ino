@@ -93,6 +93,13 @@ volatile uint32_t pulsePeriodUs = 0;
 volatile uint32_t pulseCount = 0;
 
 char inputBuffer[140];
+
+// Declarar el tipo antes de las funciones para el preprocesador de Arduino.
+struct SpeedSnapshot {
+  uint32_t lastUs;
+  uint32_t periodUs;
+  uint32_t count;
+};
 size_t inputPos = 0;
 
 void setupMotorPWM() {
@@ -153,11 +160,6 @@ void IRAM_ATTR onMarkDetected() {
   portEXIT_CRITICAL_ISR(&pulseMux);
 }
 
-struct SpeedSnapshot {
-  uint32_t lastUs;
-  uint32_t periodUs;
-  uint32_t count;
-};
 
 SpeedSnapshot readSpeedSnapshot() {
   SpeedSnapshot s;
