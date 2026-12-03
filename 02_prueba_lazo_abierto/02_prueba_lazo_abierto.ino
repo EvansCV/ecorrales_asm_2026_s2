@@ -45,6 +45,18 @@ const uint32_t LOG_INTERVAL_MS = 50;
 const uint32_t MIN_BRAKE_TIME_MS = 500;
 const float STOP_RPM = 5.0f;
 
+// MODO AUTOMATICO: habilitar despues de calibrar el SG90 y comprobar el motor.
+// Al cambiar a true, el ensayo comienza solo 5 s despues del arranque.
+const bool AUTO_START_ENABLED = false;
+const uint32_t AUTO_START_DELAY_MS = 5000;
+const uint8_t AUTO_TEST_PWM = 160;
+const float AUTO_TARGET_RPM = 20.0f;
+const int AUTO_RELEASE_ANGLE = 90;
+const int AUTO_BRAKE_ANGLE = 120;
+const uint32_t AUTO_MAX_BRAKE_MS = 6000;
+const uint32_t IDLE_STATUS_INTERVAL_MS = 1000;
+const uint32_t SPINUP_NO_PULSE_MS = 5000;
+
 int releaseAngle = 90;
 
 Servo brakeServo;
@@ -86,6 +98,11 @@ void logData(const char *phase, long brakeMs,
              const SpeedSnapshot &s, float rpm, float omega);
 
 size_t inputPos = 0;
+
+bool autoStartPending = AUTO_START_ENABLED;
+uint32_t bootMs = 0;
+uint32_t lastIdleStatusMs = 0;
+uint32_t startPulseCount = 0;
 
 void setupMotorPWM() {
   // MX1508: IN1/IN2 controlan MOTOR-A. Ambos LOW = rueda libre.
@@ -206,6 +223,7 @@ void startTest(int pwm, float rpmGoal, int brakeAngle, unsigned long maxMs) {
   setMotorPWM(testPWM);
 
   testStartMs = millis();
+  startPulseCount = readSpeedSnapshot().count;
   lastLogMs = 0;
   initialBrakeRPM = 0.0f;
   runState = SPINUP;
@@ -308,29 +326,62 @@ void logData(const char *phase, long brakeMs,
 
 void setup() {
   Serial.begin(115200);
+  delay(1200);  // Permite abrir el Monitor Serial antes del primer mensaje.
+  bootMs = millis();
   setupMotorPWM();
   setMotorPWM(0);
 
   pinMode(PIN_SENSOR, INPUT);
   attachInterrupt(digitalPinToInterrupt(PIN_SENSOR), onMarkDetected, RISING);
 
+  releaseAngle = AUTO_RELEASE_ANGLE;
   setServoAngle(releaseAngle);
 
-  Serial.println("# PRUEBA DE FRENADO A LAZO ABIERTO");
+  Serial.println();
+  Serial.println("# PRUEBA DE FRENADO A LAZO ABIERTO — MX1508");
+  Serial.printf("# AUTO_START_ENABLED=%s\n", AUTO_START_ENABLED ? "true" : "false");
+  Serial.println("# El monitor muestra estado y datos; no requiere comandos si se habilita AUTO_START.");
+  Serial.println("# Calibre los angulos del servo antes de habilitar el modo automatico.");
   printHelp();
+  Serial.println("# Estado: IDLE, esperando configuracion/arranque automatico.");
 }
 
 void loop() {
   readSerialCommands();
-  if (runState == IDLE) return;
 
   const uint32_t nowMs = millis();
+
+  if (runState == IDLE) {
+    if (AUTO_START_ENABLED && autoStartPending &&
+        nowMs - bootMs >= AUTO_START_DELAY_MS) {
+      autoStartPending = false;
+      Serial.println("# AUTO_START: iniciando prueba de frenado convencional");
+      startTest(AUTO_TEST_PWM, AUTO_TARGET_RPM,
+                AUTO_BRAKE_ANGLE, AUTO_MAX_BRAKE_MS);
+      return;
+    }
+
+    if (nowMs - lastIdleStatusMs >= IDLE_STATUS_INTERVAL_MS) {
+      lastIdleStatusMs = nowMs;
+      const SpeedSnapshot idleSnapshot = readSpeedSnapshot();
+      const float idleRPM = calculateRPM(idleSnapshot, micros());
+      Serial.printf("# IDLE, rpm=%.2f, pulsos=%lu, motor_pwm=%u, servo_deg=%d\n",
+                    idleRPM, (unsigned long)idleSnapshot.count,
+                    currentMotorPWM, currentServoAngle);
+    }
+    return;
+  }
   const uint32_t nowUs = micros();
   const SpeedSnapshot s = readSpeedSnapshot();
   const float rpm = calculateRPM(s, nowUs);
   const float omega = calculateOmega(s, nowUs);
 
   if (runState == SPINUP) {
+    if (s.count == startPulseCount &&
+        nowMs - testStartMs >= SPINUP_NO_PULSE_MS) {
+      finishTest("NO_SENSOR_PULSES", rpm);
+      return;
+    }
     if (nowMs - testStartMs > SPINUP_TIMEOUT_MS) {
       finishTest("SPINUP_TIMEOUT", rpm);
       return;
