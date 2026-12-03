@@ -1,11 +1,11 @@
 /*
   Proyecto Grupal 2 — Prueba de frenado a lazo abierto
-  ESP32 DevKit + AD33838 + mini L298N + SG90
+  NodeMCU ESP-32S + AD33838 + MX1508 + SG90
 
   Secuencia:
     1. Servo en posición de liberación.
     2. Motor acelera con PWM fijo hasta alcanzar RPM objetivo.
-    3. Se deshabilita ENA del L298N (motor en rueda libre).
+    3. Se pone IN1 e IN2 en LOW (motor en rueda libre).
     4. El servo aplica un ángulo fijo de frenado.
     5. Se registran RPM y tiempo.
 
@@ -28,10 +28,9 @@
 #include <stdio.h>
 
 const uint8_t PIN_SENSOR = 27;
-const uint8_t PIN_ENA = 25;
-const uint8_t PIN_IN1 = 26;
-const uint8_t PIN_IN2 = 33;
-const uint8_t PIN_SERVO = 18;
+const uint8_t PIN_MOTOR_IN1 = 25;  // MX1508: canal A, entrada PWM
+const uint8_t PIN_MOTOR_IN2 = 26;  // MX1508: canal A, entrada de direccion
+const uint8_t PIN_SERVO = 18;     // Hilera izquierda de la NodeMCU ESP-32S
 
 const uint8_t MARKS_PER_REV = 8;
 const uint32_t MIN_PULSE_US = 1500;
@@ -74,24 +73,30 @@ char inputBuffer[120];
 size_t inputPos = 0;
 
 void setupMotorPWM() {
-  pinMode(PIN_IN1, OUTPUT);
-  pinMode(PIN_IN2, OUTPUT);
-  digitalWrite(PIN_IN1, HIGH);
-  digitalWrite(PIN_IN2, LOW);
+  // MX1508: IN1/IN2 controlan MOTOR-A. Ambos LOW = rueda libre.
+  pinMode(PIN_MOTOR_IN1, OUTPUT);
+  pinMode(PIN_MOTOR_IN2, OUTPUT);
+  digitalWrite(PIN_MOTOR_IN1, LOW);
+  digitalWrite(PIN_MOTOR_IN2, LOW);
+
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
-  ledcAttach(PIN_ENA, PWM_FREQ_HZ, PWM_RES_BITS);
-  ledcWrite(PIN_ENA, 0);
+  ledcAttach(PIN_MOTOR_IN1, PWM_FREQ_HZ, PWM_RES_BITS);
+  ledcWrite(PIN_MOTOR_IN1, 0);
 #else
   ledcSetup(PWM_CHANNEL, PWM_FREQ_HZ, PWM_RES_BITS);
-  ledcAttachPin(PIN_ENA, PWM_CHANNEL);
+  ledcAttachPin(PIN_MOTOR_IN1, PWM_CHANNEL);
   ledcWrite(PWM_CHANNEL, 0);
 #endif
 }
 
 void setMotorPWM(uint8_t duty) {
   currentMotorPWM = duty;
+
+  // Giro en un solo sentido: IN2 LOW y PWM aplicado a IN1.
+  // duty=0 deja IN1 e IN2 en LOW (rueda libre).
+  digitalWrite(PIN_MOTOR_IN2, LOW);
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
-  ledcWrite(PIN_ENA, duty);
+  ledcWrite(PIN_MOTOR_IN1, duty);
 #else
   ledcWrite(PWM_CHANNEL, duty);
 #endif
