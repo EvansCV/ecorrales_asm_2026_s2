@@ -55,7 +55,7 @@ const float DEFAULT_SLIP_REAPPLY = 0.10f;
 
 // MODO AUTOMATICO: habilitar despues de calibrar el SG90 y comprobar el motor.
 // Al cambiar a true, ABS comienza solo 5 s despues del arranque.
-const bool AUTO_START_ENABLED = false;
+const bool AUTO_START_ENABLED = true;
 const uint32_t AUTO_START_DELAY_MS = 5000;
 const uint8_t AUTO_TEST_PWM = 160;
 const float AUTO_TARGET_RPM = 20.0f;
