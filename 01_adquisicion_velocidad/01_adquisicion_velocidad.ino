@@ -47,6 +47,13 @@ volatile uint32_t pulseCount = 0;
 uint32_t lastReportMs = 0;
 uint32_t previousPulseCount = 0;
 
+// Declarar el tipo antes de las funciones para el preprocesador de Arduino.
+struct Snapshot {
+  uint32_t lastUs;
+  uint32_t periodUs;
+  uint32_t count;
+};
+
 void setupMotorPWM() {
   // MX1508: IN1/IN2 controlan MOTOR-A. Ambos LOW = rueda libre.
   pinMode(PIN_MOTOR_IN1, OUTPUT);
@@ -105,11 +112,6 @@ void IRAM_ATTR onMark() {
   portEXIT_CRITICAL_ISR(&pulseMux);
 }
 
-struct Snapshot {
-  uint32_t lastUs;
-  uint32_t periodUs;
-  uint32_t count;
-};
 
 Snapshot readSnapshot() {
   Snapshot s;
