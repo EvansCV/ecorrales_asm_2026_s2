@@ -111,6 +111,8 @@ Primero gira el disco a mano y confirma que una vuelta produce ocho pulsos. Ajus
 
 Archivo: `02_prueba_lazo_abierto/02_prueba_lazo_abierto.ino`
 
+**Modo automático habilitado:** al encender o reiniciar la ESP32, el programa espera 5 segundos y ejecuta una sola prueba automáticamente. La configuración inicial es PWM 160, objetivo 20 RPM, liberación a 90°, aplicación a 120° y tiempo máximo de frenado de 6000 ms. El monitor serial muestra el estado y los datos; no es necesario escribir comandos. La prueba automática no se repite hasta reiniciar la placa.
+
 Comandos:
 
 - `HELP`
@@ -126,6 +128,8 @@ El ensayo acelera hasta la RPM objetivo, pone IN1 e IN2 en LOW para dejar el mot
 ## 03 — Control ABS didáctico
 
 Archivo: `03_control_abs/03_control_abs.ino`
+
+**Modo automático habilitado:** al encender o reiniciar la ESP32, el programa espera 5 segundos y ejecuta una prueba ABS automáticamente. La configuración inicial es PWM 160, objetivo 20 RPM, aplicación a 120°, liberación a 90° y duración de 10000 ms. El monitor serial muestra el estado y los datos; no es necesario escribir comandos. La prueba automática no se repite hasta reiniciar la placa.
 
 Comandos:
 
@@ -156,7 +160,9 @@ El banco tiene un sensor de velocidad en el disco, pero no mide una velocidad in
 
 Para calcular el deslizamiento real se necesita medir también la velocidad lineal/vehicular de referencia mediante otro sensor, encoder o rodillo independiente. Los umbrales iniciales 20 % / 10 % son parámetros de demostración, no valores universales ni una calibración automotriz. Se pueden modificar con `THR`.
 
-## Calibración obligatoria del SG90
+## Calibración del SG90
+
+En el montaje actual, el usuario confirmó que 90° corresponde a la posición inicial/liberada y que 120° aplica el freno correctamente sin forzar el mecanismo. Por ello, los dos sketches automáticos utilizan esos ángulos.
 
 1. Desconecta la varilla o zapata del servo.
 2. Enciende el sistema con el servo descargado.
