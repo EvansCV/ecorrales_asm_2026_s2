@@ -1,25 +1,24 @@
 /*
-  Proyecto Grupal 2 - CE1110
-  Prueba automatizada de frenado a lazo abierto.
+  Proyecto Grupal 2 — Prueba de frenado a lazo abierto
+  ESP32 DevKit + AD33838 + mini L298N + SG90
 
   Secuencia:
-    1. Servo en posicion de liberacion.
+    1. Servo en posición de liberación.
     2. Motor acelera con PWM fijo hasta alcanzar RPM objetivo.
-    3. Se deshabilita ENA del L298N (se elimina el accionamiento motriz).
-    4. Se ordena al servo un angulo fijo de frenado.
-    5. Se registran velocidad, comando del servo y tiempo.
+    3. Se deshabilita ENA del L298N (motor en rueda libre).
+    4. El servo aplica un ángulo fijo de frenado.
+    5. Se registran RPM y tiempo.
 
-  Monitor Serial: 115200 baudios
   Comandos:
     HELP
-    R <angulo>  -> definir angulo de liberacion
-    S <angulo>  -> mover servo manualmente (solo en reposo)
+    R <angulo>
+    S <angulo>       (solo en reposo)
     TEST <PWM> <RPM_objetivo> <angulo_freno> <tiempo_max_ms>
-    ABORT       -> abortar prueba
+    ABORT
 
-  Ejemplo ilustrativo: TEST 90 400 110 12000
-  No usar esos angulos sin calibrar primero el mecanismo.
-  El angulo del servo no es una medicion directa de fuerza o torque.
+  AD33838: DO activo en HIGH; flanco RISING.
+  Confirmar nivel lógico de DO (máximo 3.3 V para el ESP32).
+  Calibrar el SG90 sin carga antes de conectar la zapata.
 */
 
 #include <Arduino.h>
@@ -28,26 +27,26 @@
 #include <string.h>
 #include <stdio.h>
 
-const uint8_t PIN_KY033_DO = 27;
-const uint8_t PIN_L298_ENA = 25;
-const uint8_t PIN_L298_IN1 = 26;
-const uint8_t PIN_L298_IN2 = 33;
-const uint8_t PIN_SERVO    = 18;
+const uint8_t PIN_SENSOR = 27;
+const uint8_t PIN_ENA = 25;
+const uint8_t PIN_IN1 = 26;
+const uint8_t PIN_IN2 = 33;
+const uint8_t PIN_SERVO = 18;
 
 const uint8_t MARKS_PER_REV = 8;
-const uint32_t MIN_PULSE_US = 300;
-const uint32_t STOP_TIMEOUT_US = 1500000;
+const uint32_t MIN_PULSE_US = 1500;
+const uint32_t STOP_TIMEOUT_US = 2000000UL;
 
 const uint32_t PWM_FREQ_HZ = 1000;
 const uint8_t PWM_RES_BITS = 8;
 const uint8_t PWM_CHANNEL = 7;
 
 const uint32_t SPINUP_TIMEOUT_MS = 20000;
-const uint32_t LOG_INTERVAL_MS = 20; // 50 registros/s
+const uint32_t LOG_INTERVAL_MS = 50;
 const uint32_t MIN_BRAKE_TIME_MS = 500;
 const float STOP_RPM = 5.0f;
 
-int releaseAngle = 90; // calibrar descargado antes de conectar la zapata
+int releaseAngle = 90;
 
 Servo brakeServo;
 bool servoAttached = false;
@@ -75,16 +74,16 @@ char inputBuffer[120];
 size_t inputPos = 0;
 
 void setupMotorPWM() {
-  pinMode(PIN_L298_IN1, OUTPUT);
-  pinMode(PIN_L298_IN2, OUTPUT);
-  digitalWrite(PIN_L298_IN1, HIGH);
-  digitalWrite(PIN_L298_IN2, LOW);
+  pinMode(PIN_IN1, OUTPUT);
+  pinMode(PIN_IN2, OUTPUT);
+  digitalWrite(PIN_IN1, HIGH);
+  digitalWrite(PIN_IN2, LOW);
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
-  ledcAttach(PIN_L298_ENA, PWM_FREQ_HZ, PWM_RES_BITS);
-  ledcWrite(PIN_L298_ENA, 0);
+  ledcAttach(PIN_ENA, PWM_FREQ_HZ, PWM_RES_BITS);
+  ledcWrite(PIN_ENA, 0);
 #else
   ledcSetup(PWM_CHANNEL, PWM_FREQ_HZ, PWM_RES_BITS);
-  ledcAttachPin(PIN_L298_ENA, PWM_CHANNEL);
+  ledcAttachPin(PIN_ENA, PWM_CHANNEL);
   ledcWrite(PWM_CHANNEL, 0);
 #endif
 }
@@ -92,7 +91,7 @@ void setupMotorPWM() {
 void setMotorPWM(uint8_t duty) {
   currentMotorPWM = duty;
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
-  ledcWrite(PIN_L298_ENA, duty);
+  ledcWrite(PIN_ENA, duty);
 #else
   ledcWrite(PWM_CHANNEL, duty);
 #endif
@@ -110,16 +109,16 @@ void setServoAngle(int angle) {
 }
 
 void IRAM_ATTR onMarkDetected() {
-  const uint32_t nowUs = micros();
+  const uint32_t now = micros();
   portENTER_CRITICAL_ISR(&pulseMux);
   if (lastPulseUs == 0) {
-    lastPulseUs = nowUs;
+    lastPulseUs = now;
     pulseCount++;
   } else {
-    const uint32_t dt = nowUs - lastPulseUs;
+    const uint32_t dt = now - lastPulseUs;
     if (dt >= MIN_PULSE_US) {
       pulsePeriodUs = dt;
-      lastPulseUs = nowUs;
+      lastPulseUs = now;
       pulseCount++;
     }
   }
@@ -156,11 +155,10 @@ float calculateOmega(const SpeedSnapshot &s, uint32_t nowUs) {
 }
 
 void printHelp() {
-  Serial.println("# R <angulo> : definir posicion de liberacion (0..180)");
+  Serial.println("# R <angulo> : definir posicion de liberacion");
   Serial.println("# S <angulo> : mover servo manualmente, solo en IDLE");
   Serial.println("# TEST <PWM> <RPM_objetivo> <angulo_freno> <max_ms>");
   Serial.println("# ABORT      : detener motor y liberar servo");
-  Serial.println("# Ejemplo ilustrativo: TEST 90 400 110 12000");
 }
 
 void finishTest(const char *reason, float finalRPM) {
@@ -178,7 +176,7 @@ void startTest(int pwm, float rpmGoal, int brakeAngle, unsigned long maxMs) {
     Serial.println("# ERROR: ya hay una prueba activa");
     return;
   }
-  if (pwm < 1 || pwm > 255 || rpmGoal <= STOP_RPM || rpmGoal > 10000.0f ||
+  if (pwm < 1 || pwm > 255 || rpmGoal < 5.0f || rpmGoal > 3000.0f ||
       brakeAngle < 0 || brakeAngle > 180 || maxMs < 1000 || maxMs > 60000) {
     Serial.println("# ERROR: parametros fuera de rango");
     return;
@@ -191,13 +189,14 @@ void startTest(int pwm, float rpmGoal, int brakeAngle, unsigned long maxMs) {
 
   setServoAngle(releaseAngle);
   setMotorPWM(testPWM);
+
   testStartMs = millis();
   lastLogMs = 0;
   initialBrakeRPM = 0.0f;
   runState = SPINUP;
 
   Serial.println("# TEST_START");
-  Serial.println("DATA,t_global_ms,t_brake_ms,phase,pulses_total,period_us,rpm,omega_rad_s,motor_pwm,servo_deg");
+  Serial.println("DATA,t_test_ms,t_brake_ms,phase,pulses_total,period_us,rpm,omega_rad_s,motor_pwm,servo_deg");
 }
 
 void handleCommand(char *line) {
@@ -274,8 +273,9 @@ void readSerialCommands() {
       handleCommand(inputBuffer);
       inputPos = 0;
     } else if (c != '\r') {
-      if (inputPos < sizeof(inputBuffer) - 1) inputBuffer[inputPos++] = c;
-      else {
+      if (inputPos < sizeof(inputBuffer) - 1) {
+        inputBuffer[inputPos++] = c;
+      } else {
         inputPos = 0;
         Serial.println("# ERROR: comando demasiado largo");
       }
@@ -295,9 +295,12 @@ void setup() {
   Serial.begin(115200);
   setupMotorPWM();
   setMotorPWM(0);
-  pinMode(PIN_KY033_DO, INPUT_PULLUP);
-  attachInterrupt(digitalPinToInterrupt(PIN_KY033_DO), onMarkDetected, FALLING);
+
+  pinMode(PIN_SENSOR, INPUT);
+  attachInterrupt(digitalPinToInterrupt(PIN_SENSOR), onMarkDetected, RISING);
+
   setServoAngle(releaseAngle);
+
   Serial.println("# PRUEBA DE FRENADO A LAZO ABIERTO");
   printHelp();
 }
@@ -323,8 +326,8 @@ void loop() {
     }
     if (rpm >= targetRPM) {
       initialBrakeRPM = rpm;
-      setMotorPWM(0);             // ENA=0: puente deshabilitado, motor en rueda libre
-      setServoAngle(testBrakeAngle); // escalon de frenado
+      setMotorPWM(0);                 // Prueba convencional: motor en rueda libre
+      setServoAngle(testBrakeAngle);  // Posición fija de frenado
       brakeStartMs = millis();
       lastLogMs = 0;
       runState = BRAKING;
