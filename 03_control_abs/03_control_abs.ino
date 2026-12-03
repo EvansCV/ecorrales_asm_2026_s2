@@ -53,6 +53,17 @@ const float MIN_RECOVERY_RPM = 5.0f;
 const float DEFAULT_SLIP_RELEASE = 0.20f;
 const float DEFAULT_SLIP_REAPPLY = 0.10f;
 
+// MODO AUTOMATICO: habilitar despues de calibrar el SG90 y comprobar el motor.
+// Al cambiar a true, ABS comienza solo 5 s despues del arranque.
+const bool AUTO_START_ENABLED = false;
+const uint32_t AUTO_START_DELAY_MS = 5000;
+const uint8_t AUTO_TEST_PWM = 160;
+const float AUTO_TARGET_RPM = 20.0f;
+const int AUTO_BRAKE_ANGLE = 120;
+const int AUTO_RELEASE_ANGLE = 90;
+const uint32_t AUTO_DURATION_MS = 10000;
+const uint32_t IDLE_STATUS_INTERVAL_MS = 1000;
+
 enum RunState {
   IDLE,
   SPINUP,
@@ -106,6 +117,10 @@ SpeedSnapshot readSpeedSnapshot();
 float calculateRPM(const SpeedSnapshot &s, uint32_t nowUs);
 
 size_t inputPos = 0;
+
+bool autoStartPending = AUTO_START_ENABLED;
+uint32_t bootMs = 0;
+uint32_t lastIdleStatusMs = 0;
 
 void setupMotorPWM() {
   // MX1508: IN1/IN2 controlan MOTOR-A. Ambos LOW = rueda libre.
@@ -415,6 +430,8 @@ void logData(uint32_t nowMs, float rpm, float slip) {
 
 void setup() {
   Serial.begin(115200);
+  delay(1200);  // Permite abrir el Monitor Serial antes del primer mensaje.
+  bootMs = millis();
 
   setupMotorPWM();
   setMotorPWM(0);
@@ -422,19 +439,45 @@ void setup() {
   pinMode(PIN_SENSOR, INPUT);
   attachInterrupt(digitalPinToInterrupt(PIN_SENSOR), onMarkDetected, RISING);
 
+  releaseAngle = AUTO_RELEASE_ANGLE;
+  brakeAngle = AUTO_BRAKE_ANGLE;
   setServoAngle(releaseAngle);
 
-  Serial.println("# CONTROL ABS DIDACTICO — AD33838 + SG90");
+  Serial.println();
+  Serial.println("# CONTROL ABS DIDACTICO — AD33838 + MX1508 + SG90");
   Serial.println("# Referencia virtual de RPM; el motor conserva PWM durante ABS");
+  Serial.printf("# AUTO_START_ENABLED=%s\n", AUTO_START_ENABLED ? "true" : "false");
+  Serial.println("# Calibre los angulos del servo antes de habilitar el modo automatico.");
   printHelp();
+  Serial.println("# Estado: IDLE, esperando configuracion/arranque automatico.");
 }
 
 void loop() {
   readSerialCommands();
 
-  if (runState == IDLE) return;
-
   const uint32_t nowMs = millis();
+
+  if (runState == IDLE) {
+    if (AUTO_START_ENABLED && autoStartPending &&
+        nowMs - bootMs >= AUTO_START_DELAY_MS) {
+      autoStartPending = false;
+      Serial.println("# AUTO_START: iniciando prueba ABS");
+      startAbsTest(AUTO_TEST_PWM, AUTO_TARGET_RPM,
+                   AUTO_BRAKE_ANGLE, AUTO_RELEASE_ANGLE,
+                   AUTO_DURATION_MS);
+      return;
+    }
+
+    if (nowMs - lastIdleStatusMs >= IDLE_STATUS_INTERVAL_MS) {
+      lastIdleStatusMs = nowMs;
+      const SpeedSnapshot idleSnapshot = readSpeedSnapshot();
+      const float idleRPM = calculateRPM(idleSnapshot, micros());
+      Serial.printf("# IDLE, rpm=%.2f, pulsos=%lu, motor_pwm=%u, servo_deg=%d\n",
+                    idleRPM, (unsigned long)idleSnapshot.count,
+                    motorPWM, servoAngle);
+    }
+    return;
+  }
   const uint32_t nowUs = micros();
   const SpeedSnapshot s = readSpeedSnapshot();
 
