@@ -4,11 +4,11 @@ Firmware para ESP32 DevKit con disco de 8 marcas, sensor infrarrojo AD33838, mot
 
 ## Estructura
 
-- \`01_adquisicion_velocidad/\`: diagnóstico del sensor, medición de RPM y control manual.
-- \`02_prueba_lazo_abierto/\`: ensayo de frenado convencional sin modulación ABS.
-- \`03_control_abs/\`: demostración ABS con modulación automática del servo.
+- `01_adquisicion_velocidad/`: diagnóstico del sensor, medición de RPM y control manual.
+- `02_prueba_lazo_abierto/`: ensayo de frenado convencional sin modulación ABS.
+- `03_control_abs/`: demostración ABS con modulación automática del servo.
 
-Los sketches son independientes. Abrir en Arduino IDE el archivo \`.ino\` de la carpeta correspondiente.
+Los sketches son independientes. Abrir en Arduino IDE el archivo `.ino` de la carpeta correspondiente.
 
 ## Hardware y pines
 
@@ -68,15 +68,15 @@ Donde \(\Delta t\) es el tiempo entre dos marcas consecutivas. La resolución te
 
 ## 01 — Adquisición de velocidad
 
-Abrir \`01_adquisicion_velocidad/01_adquisicion_velocidad.ino\`.
+Abrir `01_adquisicion_velocidad/01_adquisicion_velocidad.ino`.
 
 Comandos por Serial:
 
-- \`HELP\`: ayuda.
-- \`M 0..255\`: PWM manual del motor.
-- \`S 0..180\`: posición manual del servo.
-- \`R 0..180\`: definir y ordenar el ángulo de liberación.
-- \`STOP\`: motor apagado y servo en el ángulo de liberación.
+- `HELP`: ayuda.
+- `M 0..255`: PWM manual del motor.
+- `S 0..180`: posición manual del servo.
+- `R 0..180`: definir y ordenar el ángulo de liberación.
+- `STOP`: motor apagado y servo en el ángulo de liberación.
 
 La salida de datos es CSV con tiempo, pulsos, periodo, RPM, velocidad angular, PWM y ángulo del servo.
 
@@ -84,34 +84,34 @@ Primero girar el disco a mano y confirmar que una vuelta produce 8 pulsos. Ajust
 
 ## 02 — Frenado a lazo abierto
 
-Abrir \`02_prueba_lazo_abierto/02_prueba_lazo_abierto.ino\`.
+Abrir `02_prueba_lazo_abierto/02_prueba_lazo_abierto.ino`.
 
 Comandos:
 
-- \`R <angulo>\`: definir posición de liberación.
-- \`S <angulo>\`: mover servo manualmente, solo en reposo.
-- \`TEST <PWM> <RPM_objetivo> <angulo_freno> <tiempo_max_ms>\`
-- \`ABORT\`: detener el motor y liberar el servo.
+- `R <angulo>`: definir posición de liberación.
+- `S <angulo>`: mover servo manualmente, solo en reposo.
+- `TEST <PWM> <RPM_objetivo> <angulo_freno> <tiempo_max_ms>`
+- `ABORT`: detener el motor y liberar el servo.
 
-Ejemplo de sintaxis (no usar los valores sin calibrar): \`TEST 90 100 120 12000\`.
+Ejemplo de sintaxis (no usar los valores sin calibrar): `TEST 90 100 120 12000`.
 
 El ensayo acelera hasta la RPM objetivo, deshabilita ENA y aplica una posición fija al servo. Guarda filas CSV con las fases SPINUP y BRAKE. Esta prueba sirve como referencia de frenado convencional; no es ABS.
 
 ## 03 — Control ABS didáctico
 
-Abrir \`03_control_abs/03_control_abs.ino\`.
+Abrir `03_control_abs/03_control_abs.ino`.
 
 Comandos:
 
-- \`HELP\`: ayuda.
-- \`ABS <PWM> <RPM_objetivo> <angulo_freno> <angulo_liberacion> <duracion_ms>\`
-- \`THR <liberar_pct> <reaplicar_pct>\`: umbrales de deslizamiento, por defecto 20 y 10.
-- \`R <angulo>\`: definir el ángulo de liberación.
-- \`S <angulo>\`: mover el servo manualmente, solo en reposo.
-- \`M <PWM>\`: PWM manual del motor, solo en reposo.
-- \`STOP\` o \`ABORT\`: detener el motor y liberar el freno.
+- `HELP`: ayuda.
+- `ABS <PWM> <RPM_objetivo> <angulo_freno> <angulo_liberacion> <duracion_ms>`
+- `THR <liberar_pct> <reaplicar_pct>`: umbrales de deslizamiento, por defecto 20 y 10.
+- `R <angulo>`: definir el ángulo de liberación.
+- `S <angulo>`: mover el servo manualmente, solo en reposo.
+- `M <PWM>`: PWM manual del motor, solo en reposo.
+- `STOP` o `ABORT`: detener el motor y liberar el freno.
 
-Ejemplo de sintaxis (solo después de calibrar el servo): \`ABS 100 100 120 90 15000\`.
+Ejemplo de sintaxis (solo después de calibrar el servo): `ABS 100 100 120 90 15000`.
 
 Secuencia:
 
@@ -130,16 +130,16 @@ Este banco tiene un sensor de velocidad en el disco, pero no mide una velocidad 
 
 Para calcular el deslizamiento real se necesita medir también la velocidad lineal/vehicular de referencia mediante otro sensor, encoder o rodillo independiente. El motor que permanece con PWM constante durante la prueba es una forma de mantener una referencia de movimiento en este prototipo, no un modelo completo de la dinámica de un automóvil.
 
-Los umbrales iniciales 20 % / 10 % son parámetros de demostración, no valores universales ni una calibración automotriz. Se pueden modificar con \`THR\`.
+Los umbrales iniciales 20 % / 10 % son parámetros de demostración, no valores universales ni una calibración automotriz. Se pueden modificar con `THR`.
 
 ## Calibración obligatoria del SG90
 
 1. Desconectar la varilla o zapata del servo.
 2. Encender el sistema con el servo descargado.
-3. En el sketch 01 o 03 probar posiciones pequeñas: \`S 90\`, \`S 95\`, \`S 100\`, etc.
+3. En el sketch 01 o 03 probar posiciones pequeñas: `S 90`, `S 95`, `S 100`, etc.
 4. Identificar el ángulo que deja el freno completamente liberado.
 5. Identificar un ángulo de contacto que no fuerce el servo ni el mecanismo.
-6. Configurar el ángulo de liberación con \`R <angulo>\`.
+6. Configurar el ángulo de liberación con `R <angulo>`.
 7. Ejecutar el ensayo con PWM bajo y duración corta.
 8. No mantener el servo presionando contra un tope mecánico. El ángulo es una orden de posición, no una medición de fuerza o torque.
 
