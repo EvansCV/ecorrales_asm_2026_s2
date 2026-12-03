@@ -77,6 +77,14 @@ struct SpeedSnapshot {
   uint32_t periodUs;
   uint32_t count;
 };
+
+// Prototipos explícitos para evitar problemas del preprocesador Arduino.
+SpeedSnapshot readSpeedSnapshot();
+float calculateRPM(const SpeedSnapshot &s, uint32_t nowUs);
+float calculateOmega(const SpeedSnapshot &s, uint32_t nowUs);
+void logData(const char *phase, long brakeMs,
+             const SpeedSnapshot &s, float rpm, float omega);
+
 size_t inputPos = 0;
 
 void setupMotorPWM() {
