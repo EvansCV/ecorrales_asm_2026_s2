@@ -111,7 +111,7 @@ Primero gira el disco a mano y confirma que una vuelta produce ocho pulsos. Ajus
 
 Archivo: `02_prueba_lazo_abierto/02_prueba_lazo_abierto.ino`
 
-**Modo automático habilitado:** al encender o reiniciar la ESP32, el programa espera 5 segundos y ejecuta una sola prueba automáticamente. La configuración inicial es PWM 160, objetivo 20 RPM, liberación a 90°, aplicación a 120° y tiempo máximo de frenado de 6000 ms. El monitor serial muestra el estado y los datos; no es necesario escribir comandos. La prueba automática no se repite hasta reiniciar la placa.
+**Modo automático habilitado:** al encender o reiniciar la ESP32, el programa espera 5 segundos y ejecuta una sola prueba automáticamente. La configuración inicial es PWM 255 (100 %), objetivo 20 RPM, liberación a 90°, aplicación a 120° y tiempo máximo de frenado de 6000 ms. El monitor serial muestra el estado y los datos; no es necesario escribir comandos. La prueba automática no se repite hasta reiniciar la placa.
 
 Comandos:
 
