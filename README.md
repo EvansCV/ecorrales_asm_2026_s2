@@ -15,8 +15,8 @@ Los tres sketches son independientes. Abre en Arduino IDE el archivo `.ino` de l
 | Función | Pin NodeMCU ESP-32S |
 |---|---:|
 | AD33838 DO | GPIO 27 |
-| MX1508 IN1 (PWM del motor A) | GPIO 25 |
-| MX1508 IN2 (dirección del motor A) | GPIO 26 |
+| MX1508 IN1 (PWM del motor A) | GPIO 26 |
+| MX1508 IN2 (dirección del motor A) | GPIO 25 |
 | SG90 señal | GPIO 18 |
 
 GPIO18 se utiliza para el servo porque está en la hilera izquierda de la placa, con el USB-C orientado hacia abajo y la antena hacia arriba.
@@ -38,8 +38,8 @@ Usamos el canal A:
 
 | MX1508 | Conexión |
 |---|---|
-| IN1 | GPIO 25 (PWM) |
-| IN2 | GPIO 26 |
+| IN1 | GPIO 26 (PWM) |
+| IN2 | GPIO 25 |
 | MOTOR-A | Los dos terminales del motor N20 |
 | + | Positivo de la fuente del motor |
 | - | Negativo de la fuente / GND común |
@@ -129,7 +129,7 @@ El ensayo acelera hasta la RPM objetivo, pone IN1 e IN2 en LOW para dejar el mot
 
 Archivo: `03_control_abs/03_control_abs.ino`
 
-**Modo automático habilitado:** al encender o reiniciar la ESP32, el programa espera 5 segundos y ejecuta una prueba ABS automáticamente. La configuración inicial es PWM 160, objetivo 20 RPM, aplicación a 120°, liberación a 90° y duración de 10000 ms. El monitor serial muestra el estado y los datos; no es necesario escribir comandos. La prueba automática no se repite hasta reiniciar la placa.
+**Modo automático habilitado:** al encender o reiniciar la ESP32, el programa espera 5 segundos y ejecuta una prueba ABS automáticamente. La configuración inicial es PWM 255 (100 %), objetivo 20 RPM, aplicación a 120°, liberación a 90° y duración de 10000 ms. El monitor serial muestra el estado y los datos; no es necesario escribir comandos. La prueba automática no se repite hasta reiniciar la placa.
 
 Comandos:
 
