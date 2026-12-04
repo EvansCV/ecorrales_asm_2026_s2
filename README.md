@@ -17,9 +17,9 @@ Los tres sketches son independientes. Abre en Arduino IDE el archivo `.ino` de l
 | AD33838 DO | GPIO 27 |
 | MX1508 IN1 (PWM del motor A) | GPIO 26 |
 | MX1508 IN2 (dirección del motor A) | GPIO 25 |
-| SG90 señal | GPIO 18 |
+| SG90 señal | GPIO 14 |
 
-GPIO18 se utiliza para el servo porque está en la hilera izquierda de la placa, con el USB-C orientado hacia abajo y la antena hacia arriba.
+GPIO14 se utiliza para la señal del servo SG90; está en el mismo lado de la placa que GPIO27 en el modelo de NodeMCU ESP-32S utilizado.
 
 ### Sensor AD33838
 
@@ -66,7 +66,7 @@ El firmware mantiene IN2 en LOW y aplica PWM a IN1. Cuando ordena PWM 0, el moto
 
 ### Servo SG90
 
-- Señal naranja: GPIO 18.
+- Señal naranja: GPIO 14.
 - Rojo: fuente regulada externa de 5 V.
 - Marrón/negro: GND.
 - Une el GND de la fuente de 5 V con GND de ESP32 y MX1508.
