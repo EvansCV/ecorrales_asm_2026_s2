@@ -28,8 +28,8 @@
 #include <stdio.h>
 
 const uint8_t PIN_SENSOR = 27;
-const uint8_t PIN_MOTOR_IN1 = 25;  // MX1508: canal A, entrada PWM
-const uint8_t PIN_MOTOR_IN2 = 26;  // MX1508: canal A, entrada de direccion
+const uint8_t PIN_MOTOR_IN1 = 26;  // MX1508: canal A, entrada PWM
+const uint8_t PIN_MOTOR_IN2 = 25;  // MX1508: canal A, entrada de direccion
 const uint8_t PIN_SERVO = 18;     // Hilera izquierda de la NodeMCU ESP-32S
 
 const uint8_t MARKS_PER_REV = 8;
