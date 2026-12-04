@@ -50,7 +50,7 @@ const float STOP_RPM = 5.0f;
 const bool AUTO_START_ENABLED = true;
 const uint32_t AUTO_START_DELAY_MS = 5000;
 const uint8_t AUTO_TEST_PWM = 255;
-const float AUTO_TARGET_RPM = 20.0f;
+const uint32_t AUTO_SPINUP_DURATION_MS = 7000;  // Motor gira 7 s antes de aplicar el freno.
 const int AUTO_RELEASE_ANGLE = 90;
 const int AUTO_BRAKE_ANGLE = 120;
 const uint32_t AUTO_MAX_BRAKE_MS = 6000;
@@ -103,6 +103,7 @@ bool autoStartPending = AUTO_START_ENABLED;
 uint32_t bootMs = 0;
 uint32_t lastIdleStatusMs = 0;
 uint32_t startPulseCount = 0;
+bool timedSpinupActive = false;
 
 void setupMotorPWM() {
   // MX1508: IN1/IN2 controlan MOTOR-A. Ambos LOW = rueda libre.
@@ -201,9 +202,11 @@ void finishTest(const char *reason, float finalRPM) {
   Serial.printf("# TEST_END,%s,initial_rpm=%.2f,final_rpm=%.2f,brake_duration_ms=%lu\n",
                 reason, initialBrakeRPM, finalRPM, (unsigned long)duration);
   runState = IDLE;
+  timedSpinupActive = false;
+  Serial.printf("# BRAKE_RELEASED,servo_deg=%d\n", releaseAngle);
 }
 
-void startTest(int pwm, float rpmGoal, int brakeAngle, unsigned long maxMs) {
+void startTest(int pwm, float rpmGoal, int brakeAngle, unsigned long maxMs, bool timedSpinup) {
   if (runState != IDLE) {
     Serial.println("# ERROR: ya hay una prueba activa");
     return;
@@ -218,6 +221,7 @@ void startTest(int pwm, float rpmGoal, int brakeAngle, unsigned long maxMs) {
   targetRPM = rpmGoal;
   testBrakeAngle = brakeAngle;
   maxBrakeMs = (uint32_t)maxMs;
+  timedSpinupActive = timedSpinup;
 
   setServoAngle(releaseAngle);
   setMotorPWM(testPWM);
@@ -229,7 +233,12 @@ void startTest(int pwm, float rpmGoal, int brakeAngle, unsigned long maxMs) {
   runState = SPINUP;
 
   Serial.println("# TEST_START");
-  Serial.printf("# MOTOR_START,pwm=%u,target_rpm=%.2f\n", testPWM, targetRPM);
+  if (timedSpinupActive) {
+    Serial.printf("# MOTOR_START,pwm=%u,spinup_ms=%lu\n", testPWM,
+                  (unsigned long)AUTO_SPINUP_DURATION_MS);
+  } else {
+    Serial.printf("# MOTOR_START,pwm=%u,target_rpm=%.2f\n", testPWM, targetRPM);
+  }
   Serial.println("DATA,t_test_ms,t_brake_ms,phase,pulses_total,period_us,rpm,omega_rad_s,motor_pwm,servo_deg");
 }
 
@@ -291,7 +300,7 @@ void handleCommand(char *line) {
     unsigned long maxMs;
     const int parsed = sscanf(line, "%*s %d %f %d %lu",
                               &pwm, &rpmGoal, &brakeAngle, &maxMs);
-    if (parsed == 4) startTest(pwm, rpmGoal, brakeAngle, maxMs);
+    if (parsed == 4) startTest(pwm, rpmGoal, brakeAngle, maxMs, false);
     else Serial.println("# Uso: TEST <PWM> <RPM_objetivo> <angulo_freno> <max_ms>");
     return;
   }
@@ -357,8 +366,8 @@ void loop() {
         nowMs - bootMs >= AUTO_START_DELAY_MS) {
       autoStartPending = false;
       Serial.println("# AUTO_START: iniciando prueba de frenado convencional");
-      startTest(AUTO_TEST_PWM, AUTO_TARGET_RPM,
-                AUTO_BRAKE_ANGLE, AUTO_MAX_BRAKE_MS);
+      startTest(AUTO_TEST_PWM, 20.0f,
+                AUTO_BRAKE_ANGLE, AUTO_MAX_BRAKE_MS, true);
       return;
     }
 
@@ -391,13 +400,22 @@ void loop() {
       lastLogMs = nowMs;
       logData("SPINUP", -1, s, rpm, omega);
     }
-    if (rpm >= targetRPM) {
+    const bool spinupComplete = timedSpinupActive
+        ? (nowMs - testStartMs >= AUTO_SPINUP_DURATION_MS)
+        : (rpm >= targetRPM);
+
+    if (spinupComplete) {
       initialBrakeRPM = rpm;
       setMotorPWM(0);                 // Prueba convencional: motor en rueda libre
       setServoAngle(testBrakeAngle);  // Posición fija de frenado
+      Serial.printf("# BRAKE_APPLIED,servo_deg=%d,motor_pwm=0\n", testBrakeAngle);
       brakeStartMs = millis();
       lastLogMs = 0;
       runState = BRAKING;
+      if (timedSpinupActive) {
+        Serial.printf("# SPINUP_COMPLETE,elapsed_ms=%lu,rpm=%.2f\n",
+                      (unsigned long)(nowMs - testStartMs), rpm);
+      }
       Serial.printf("# BRAKE_START,initial_rpm=%.2f,brake_angle=%d\n",
                     initialBrakeRPM, testBrakeAngle);
     }
