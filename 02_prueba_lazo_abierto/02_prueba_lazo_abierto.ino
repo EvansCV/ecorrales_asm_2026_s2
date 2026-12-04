@@ -4,10 +4,10 @@
 
   Secuencia:
     1. Servo en posición de liberación.
-    2. Motor acelera con PWM fijo hasta alcanzar RPM objetivo.
+    2. En modo automático, el motor gira durante 7 segundos con PWM fijo.
     3. Se pone IN1 e IN2 en LOW (motor en rueda libre).
-    4. El servo aplica un ángulo fijo de frenado.
-    5. Se registran RPM y tiempo.
+    4. El servo aplica 120 grados de frenado.
+    5. Se registran RPM y tiempo; al terminar, el servo vuelve a 90 grados.
 
   Comandos:
     HELP
@@ -55,7 +55,7 @@ const int AUTO_RELEASE_ANGLE = 90;
 const int AUTO_BRAKE_ANGLE = 120;
 const uint32_t AUTO_MAX_BRAKE_MS = 6000;
 const uint32_t IDLE_STATUS_INTERVAL_MS = 1000;
-const uint32_t SPINUP_NO_PULSE_MS = 5000;
+const uint32_t SPINUP_NO_PULSE_MS = 8000;  // Margen para completar el giro automatico de 7 s.
 
 int releaseAngle = 90;
 
