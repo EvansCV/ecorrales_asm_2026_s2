@@ -111,7 +111,7 @@ Primero gira el disco a mano y confirma que una vuelta produce ocho pulsos. Ajus
 
 Archivo: `02_prueba_lazo_abierto/02_prueba_lazo_abierto.ino`
 
-**Modo automático habilitado:** al encender o reiniciar la ESP32, el programa espera 5 segundos y ejecuta una sola prueba automáticamente. La configuración inicial es PWM 255 (100 %), objetivo 20 RPM, liberación a 90°, aplicación a 120° y tiempo máximo de frenado de 6000 ms. El monitor serial muestra el estado y los datos; no es necesario escribir comandos. La prueba automática no se repite hasta reiniciar la placa.
+**Modo automático habilitado:** al encender o reiniciar la ESP32, el programa espera 5 segundos y ejecuta una sola prueba automáticamente. El motor gira durante 7 segundos con PWM 255 (100 %) y el servo permanece a 90° (freno liberado). Al cumplirse los 7 segundos, el PWM del motor pasa a 0 y el servo aplica el freno a 120°. El frenado se registra hasta que la velocidad baja a 5 RPM o menos, con un máximo de 6000 ms; al finalizar, el servo vuelve a 90°. El monitor serial muestra el estado y los datos; no es necesario escribir comandos. La prueba automática no se repite hasta reiniciar la placa.
 
 Comandos:
 
@@ -123,7 +123,7 @@ Comandos:
 
 Ejemplo de sintaxis (no usar valores sin calibrar): `TEST 90 100 120 12000`.
 
-El ensayo acelera hasta la RPM objetivo, pone IN1 e IN2 en LOW para dejar el motor en rueda libre y aplica una posición fija al servo. Registra las fases SPINUP y BRAKE. Esta prueba es la referencia de frenado convencional; no es ABS.
+En el modo automático, el ensayo utiliza una fase de giro temporizada de 7 segundos. En los ensayos manuales iniciados con `TEST`, conserva el comportamiento de aceleración hasta la RPM objetivo. En ambos casos pone IN1 e IN2 en LOW para dejar el motor en rueda libre y aplica una posición fija al servo. Registra las fases SPINUP y BRAKE. Esta prueba es la referencia de frenado convencional; no es ABS.
 
 ## 03 — Control ABS didáctico
 
